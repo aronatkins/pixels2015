@@ -1,5 +1,6 @@
 function pixels(id, data) {
-  var space = 5;
+  var between_ms = 5;
+  var note_odds = 2;
   var width = Math.max.apply(
     null,
     data.map(function(s) {
@@ -39,6 +40,7 @@ function pixels(id, data) {
     // action, not on page load.
     var audio;
     var osc;
+    var gain;
     try {
       if ("AudioContext" in window) {
         audio = new AudioContext();
@@ -48,19 +50,25 @@ function pixels(id, data) {
         throw new Error("no audio context");
       }
 
-      if (audio) {
-        osc = audio.createOscillator();
-        osc.connect(audio.destination);
-      } else {
-        throw new Error("no audio object");
-      }
+      osc = audio.createOscillator();
+      osc.type = "triangle";
+      gain = audio.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain);
+      gain.connect(audio.destination);
     } catch (err) {
       console.log("audio error", err);
     }
 
     function play(x, y, s) {
       if (osc) {
-        if (s != " ") {
+        if (s == " ") {
+          // space plays previous note
+          return;
+        } else if (Math.random() > 1 / note_odds) {
+          // play a note a fraction of the time.
+          return;
+        } else {
           var c = s.charCodeAt(0);
           // http://en.wikipedia.org/wiki/Piano_key_frequencies
           var key = c % 88; // 88 keys.
@@ -98,18 +106,24 @@ function pixels(id, data) {
         var coord = coords[i];
         coords.splice(i, 1);
         toggle(coord.x, coord.y);
-        setTimeout(appear, space);
+        setTimeout(appear, between_ms);
       } else {
         if (osc) {
-          osc.stop(0);
+          var t = audio.currentTime;
+          gain.gain.setValueAtTime(gain.gain.value, t);
+          gain.gain.linearRampToValueAtTime(0, t + 0.05);
+          osc.stop(t + 0.06);
         }
         console.log("done!");
       }
     }
     if (osc) {
+      var t = audio.currentTime;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(1, t + 0.01);
       osc.start(0);
     }
-    setTimeout(appear, space);
+    setTimeout(appear, between_ms);
   }
 
   for (var i = 0; i < data.length; i++) {
